@@ -108,6 +108,8 @@ class DataConfig:
     dataset_root: str | None = None
     # Extra kwargs to pass into the dataset constructor, if using a custom dataset class that requires additional arguments.
     dataset_kwargs: dict[str, Any] = dataclasses.field(default_factory=dict)
+    # Restrict the dataset to these episode indices. None loads every episode.
+    episodes_index: list[int] | None = None
 
 
 class GroupFactory(Protocol):
