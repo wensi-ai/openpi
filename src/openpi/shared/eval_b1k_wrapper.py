@@ -5,16 +5,23 @@ from openpi_client.image_tools import resize_with_pad
 from collections import deque
 import copy
 
+from openpi.policies.stage_tracking import StageTrackingMixin
+
 RESIZE_SIZE = 224
 
-class B1KPolicyWrapper():
+class B1KPolicyWrapper(StageTrackingMixin):
     def __init__(
         self, 
         policy: BasePolicy,
         text_prompt : str = "Turn on the radio receiver that's on the table in the living room.",
         control_mode : str = "temporal_ensemble",
         action_horizon : int = 10,
+        navigation_config=None,
+        stage_observation_fn=None,
+        automatic_stage_observation=True,
     ) -> None:
+        self._init_stage_tracking(navigation_config, stage_observation_fn, automatic_stage_observation)
+        self._task_prompt = text_prompt
         self.policy = policy
         self.text_prompt = text_prompt
         self.control_mode = control_mode
@@ -28,6 +35,15 @@ class B1KPolicyWrapper():
         self.step_counter = 0
     
     def reset(self):
+        self.stages.reset()
+        self.text_prompt = self._task_prompt
+        self._reset_action_state()
+
+    def _on_stage_started(self, prompt):
+        self.text_prompt = prompt
+        self._reset_action_state()
+
+    def _reset_action_state(self):
         self.action_queue = deque([],maxlen=self.action_horizon)
         self.last_action = {"actions": np.zeros((self.action_horizon, 23), dtype=np.float64)}
         self.step_counter = 0
@@ -158,6 +174,7 @@ class B1KPolicyWrapper():
             Dtype: float64
             Shape: (10, 16)
         """
+        self._observe_stage_input(input_obs)
         input_obs = self.process_obs(input_obs)
         if self.control_mode == 'receeding_temporal':
             return self.act_receeding_temporal(input_obs)
